@@ -1,0 +1,81 @@
+{
+  "$kind": "Microsoft.AdaptiveDialog",
+  "$schema": "https://schemas.botframework.com/schemas/component/v1.0/component.schema",
+  "id": "ItTicketTriageTopic",
+  "generator": "ItTicketTriageTopic.lg",
+  "recognizer": {
+    "$kind": "Microsoft.CrossTrainedRecognizerSet",
+    "recognizers": ["ItTicketTriageTopic.lu"]
+  },
+  "triggers": [
+    {
+      "$kind": "Microsoft.OnIntent",
+      "id": "ReportItIssue",
+      "intent": "ReportItIssue",
+      "actions": [
+        {
+          "$kind": "Microsoft.TextInput",
+          "id": "AskIssueDescription",
+          "prompt": "${TextInput_Prompt_AskIssueDescription()}",
+          "property": "turn.issueDescription"
+        },
+        {
+          "$kind": "Microsoft.HttpRequest",
+          "id": "ClassifySeverity",
+          "method": "POST",
+          "url": "=settings.TriageApiEndpoint",
+          "body": { "description": "=turn.issueDescription" },
+          "resultProperty": "turn.triageResult"
+        },
+        {
+          "$kind": "Microsoft.SwitchCondition",
+          "id": "RouteBySeverity",
+          "condition": "=turn.triageResult.severity",
+          "cases": [
+            {
+              "value": "critical",
+              "actions": [
+                {
+                  "$kind": "Microsoft.HttpRequest",
+                  "id": "CreateUrgentTicket",
+                  "method": "POST",
+                  "url": "=settings.TicketingApiEndpoint",
+                  "resultProperty": "turn.ticketResult"
+                },
+                {
+                  "$kind": "Microsoft.SendActivity",
+                  "id": "NotifyUrgentEscalation",
+                  "activity": "${SendActivity_UrgentEscalation()}"
+                }
+              ]
+            },
+            {
+              "value": "normal",
+              "actions": [
+                {
+                  "$kind": "Microsoft.HttpRequest",
+                  "id": "CreateStandardTicket",
+                  "method": "POST",
+                  "url": "=settings.TicketingApiEndpoint",
+                  "resultProperty": "turn.ticketResult"
+                }
+              ]
+            }
+          ],
+          "default": [
+            {
+              "$kind": "Microsoft.SendActivity",
+              "id": "AskForMoreDetail",
+              "activity": "${SendActivity_NeedMoreDetail()}"
+            }
+          ]
+        },
+        {
+          "$kind": "Microsoft.SendActivity",
+          "id": "ConfirmTicketCreated",
+          "activity": "${SendActivity_TicketConfirmation()}"
+        }
+      ]
+    }
+  ]
+}

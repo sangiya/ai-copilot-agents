@@ -1,0 +1,80 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "$connections": { "defaultValue": {}, "type": "Object" }
+  },
+  "triggers": {
+    "When_a_new_response_is_submitted": {
+      "type": "ApiConnection",
+      "inputs": {
+        "host": {
+          "connection": { "name": "@parameters('$connections')['shared_forms']['connectionId']" }
+        },
+        "method": "get",
+        "path": "/formapi/api/forms/@{encodeURIComponent('expense-approval-form')}/responses"
+      },
+      "recurrence": { "frequency": "Minute", "interval": 5 }
+    }
+  },
+  "actions": {
+    "Get_response_details": {
+      "type": "ApiConnection",
+      "runAfter": {},
+      "inputs": {
+        "host": {
+          "connection": { "name": "@parameters('$connections')['shared_forms']['connectionId']" }
+        },
+        "method": "get",
+        "path": "/formapi/api/forms/@{encodeURIComponent('expense-approval-form')}/responses/@{encodeURIComponent(triggerBody()?['responseId'])}"
+      }
+    },
+    "Condition_Amount_Over_Threshold": {
+      "type": "If",
+      "runAfter": { "Get_response_details": ["Succeeded"] },
+      "expression": {
+        "greater": ["@body('Get_response_details')?['amount']", 1000]
+      },
+      "actions": {
+        "Start_and_wait_for_manager_approval": {
+          "type": "ApiConnection",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connection": { "name": "@parameters('$connections')['shared_approvals']['connectionId']" }
+            },
+            "method": "post",
+            "path": "/approvals/create"
+          }
+        },
+        "Send_manager_decision_email": {
+          "type": "ApiConnection",
+          "runAfter": { "Start_and_wait_for_manager_approval": ["Succeeded"] },
+          "inputs": {
+            "host": {
+              "connection": { "name": "@parameters('$connections')['shared_office365']['connectionId']" }
+            },
+            "method": "post",
+            "path": "/v2/Mail"
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Auto_approve_small_expense": {
+            "type": "ApiConnection",
+            "runAfter": {},
+            "inputs": {
+              "host": {
+                "connection": { "name": "@parameters('$connections')['shared_office365']['connectionId']" }
+              },
+              "method": "post",
+              "path": "/v2/Mail"
+            }
+          }
+        }
+      }
+    }
+  },
+  "outputs": {}
+}

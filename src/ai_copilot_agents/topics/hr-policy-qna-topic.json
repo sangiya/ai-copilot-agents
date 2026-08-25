@@ -1,0 +1,62 @@
+{
+  "$kind": "Microsoft.AdaptiveDialog",
+  "$schema": "https://schemas.botframework.com/schemas/component/v1.0/component.schema",
+  "id": "HrPolicyQnaTopic",
+  "generator": "HrPolicyQnaTopic.lg",
+  "recognizer": {
+    "$kind": "Microsoft.CrossTrainedRecognizerSet",
+    "recognizers": ["HrPolicyQnaTopic.lu"]
+  },
+  "triggers": [
+    {
+      "$kind": "Microsoft.OnIntent",
+      "id": "AskHrPolicy",
+      "intent": "AskHrPolicy",
+      "actions": [
+        {
+          "$kind": "Microsoft.SendActivity",
+          "id": "SendAcknowledgement",
+          "activity": "${SendActivity_Acknowledgement()}"
+        },
+        {
+          "$kind": "Microsoft.HttpRequest",
+          "id": "QueryKnowledgeBase",
+          "method": "POST",
+          "url": "=settings.KnowledgeApiEndpoint",
+          "body": { "query": "=turn.activity.text" },
+          "resultProperty": "turn.kbResult"
+        },
+        {
+          "$kind": "Microsoft.IfCondition",
+          "id": "ConfidenceCheck",
+          "condition": "=turn.kbResult.confidence >= 0.7",
+          "actions": [
+            {
+              "$kind": "Microsoft.SendActivity",
+              "id": "SendAnswer",
+              "activity": "${SendActivity_Answer()}"
+            }
+          ],
+          "elseActions": [
+            {
+              "$kind": "Microsoft.BeginDialog",
+              "id": "EscalateToHuman",
+              "dialog": "EscalateToHrTopic"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$kind": "Microsoft.OnUnknownIntent",
+      "id": "FallbackToEscalation",
+      "actions": [
+        {
+          "$kind": "Microsoft.BeginDialog",
+          "id": "FallbackEscalate",
+          "dialog": "EscalateToHrTopic"
+        }
+      ]
+    }
+  ]
+}

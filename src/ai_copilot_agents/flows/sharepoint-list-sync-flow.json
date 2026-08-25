@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "$connections": { "defaultValue": {}, "type": "Object" }
+  },
+  "triggers": {
+    "When_an_item_is_created_or_modified": {
+      "type": "ApiConnection",
+      "inputs": {
+        "host": {
+          "connection": { "name": "@parameters('$connections')['shared_sharepointonline']['connectionId']" }
+        },
+        "method": "get",
+        "path": "/datasets/@{encodeURIComponent(encodeURIComponent('https://contoso.sharepoint.com/sites/ops'))}/tables/@{encodeURIComponent(encodeURIComponent('Onboarding Tasks'))}/onupdateditems"
+      },
+      "recurrence": { "frequency": "Minute", "interval": 3 }
+    }
+  },
+  "actions": {
+    "Get_item_details": {
+      "type": "ApiConnection",
+      "runAfter": {},
+      "inputs": {
+        "host": {
+          "connection": { "name": "@parameters('$connections')['shared_sharepointonline']['connectionId']" }
+        },
+        "method": "get",
+        "path": "/datasets/@{encodeURIComponent(encodeURIComponent('https://contoso.sharepoint.com/sites/ops'))}/tables/@{encodeURIComponent(encodeURIComponent('Onboarding Tasks'))}/items/@{encodeURIComponent(triggerBody()?['ID'])}"
+      }
+    },
+    "Condition_Status_Completed": {
+      "type": "If",
+      "runAfter": { "Get_item_details": ["Succeeded"] },
+      "expression": {
+        "equals": ["@body('Get_item_details')?['Status']", "Completed"]
+      },
+      "actions": {
+        "Post_to_Teams_channel": {
+          "type": "ApiConnection",
+          "runAfter": {},
+          "inputs": {
+            "host": {
+              "connection": { "name": "@parameters('$connections')['shared_teams']['connectionId']" }
+            },
+            "method": "post",
+            "path": "/beta/teams/conversation/message/poster/Flow bot/location/Channel"
+          }
+        },
+        "Update_HR_system_record": {
+          "type": "ApiConnection",
+          "runAfter": { "Post_to_Teams_channel": ["Succeeded"] },
+          "inputs": {
+            "host": {
+              "connection": { "name": "@parameters('$connections')['shared_hraconnector']['connectionId']" }
+            },
+            "method": "patch",
+            "path": "/records/@{encodeURIComponent(body('Get_item_details')?['EmployeeId'])}"
+          }
+        }
+      },
+      "else": {
+        "actions": {}
+      }
+    }
+  },
+  "outputs": {}
+}
