@@ -55,6 +55,12 @@ def _build_parser() -> argparse.ArgumentParser:
 
     lint_parser = subcommands.add_parser("lint", help="validate bundled flows and topics")
     lint_parser.add_argument("--json", action="store_true")
+
+    serve_cmd = subcommands.add_parser(
+        "serve", help="run the local web UI (requires the [web] extra)"
+    )
+    serve_cmd.add_argument("--host", default="127.0.0.1")
+    serve_cmd.add_argument("--port", type=int, default=8000)
     return parser
 
 
@@ -153,6 +159,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "lint":
         return _run_lint(args)
+
+    if args.command == "serve":
+        try:
+            import uvicorn
+
+            from .web import create_app
+        except ImportError:
+            print(
+                "the web UI needs the [web] extra: pip install 'ai-copilot-agents[web]'",
+                file=sys.stderr,
+            )
+            return 1
+        uvicorn.run(create_app(), host=args.host, port=args.port)
+        return 0
 
     return 0
 

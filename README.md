@@ -36,7 +36,8 @@ ai_copilot_agents/
 ├── flow_validator.py                     Validates Power Automate WDL structure
 ├── dialog_validator.py                    Validates Adaptive Dialog structure
 ├── registry.py                              Locates bundled artifacts via importlib.resources
-└── cli.py                                    Command-line entry point
+├── web.py                                     Local web UI: validate flows/topics (optional [web] extra)
+└── cli.py                                         Command-line entry point
 ```
 
 ## Install
@@ -55,9 +56,27 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-No runtime dependencies.
+No runtime dependencies. Add `[web]` to the extras above (e.g.
+`.[dev,web]`) for the local web UI covered below.
 
 ## Usage
+
+### Web UI
+
+```bash
+ai-copilot-agents serve
+```
+
+Opens `http://127.0.0.1:8000`: load any bundled flow or topic (or edit
+the JSON directly), validate it against the same structural checks the
+`lint` command runs, and see a flow's actual dependency chain --
+which action runs after which, straight from `runAfter` -- since Power
+Automate exports carry no canvas position to draw a diagram from.
+Rename an action referenced by a later step's `runAfter` and the same
+error the CLI would report on import shows up immediately. Single-user
+local tool: no login, no persistence beyond the process.
+
+### CLI
 
 ```bash
 ai-copilot-agents flows
@@ -122,7 +141,7 @@ references across files it was never given.
 ## Development
 
 ```bash
-pytest                    # 46 tests, no network required
+pytest                    # 54 tests, no network required
 ruff check src tests
 mypy                      # strict
 ```
